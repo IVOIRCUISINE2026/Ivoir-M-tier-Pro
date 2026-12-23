@@ -4,6 +4,9 @@
   --font-display: "Outfit", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-cert-title: "Playfair Display", Georgia, serif;
+  --font-cert-serif: "Cormorant Garamond", Georgia, serif;
+  --font-cert-script: "Great Vibes", cursive;
 }
 
 @layer base {
@@ -16,12 +19,32 @@
     font-family: var(--font-display);
   }
 
+  .font-cert-title {
+    font-family: var(--font-cert-title);
+  }
+
+  .font-cert-serif {
+    font-family: var(--font-cert-serif);
+  }
+
+  .font-cert-script {
+    font-family: var(--font-cert-script);
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
 @media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body {
     background: #ffffff !important;
   }
@@ -29,9 +52,9 @@
     display: none !important;
   }
   .print-only-diploma {
-    margin: 0 !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
     box-shadow: none !important;
-    border-color: #ea580c !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

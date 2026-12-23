@@ -186,6 +186,7 @@ function AppContent() {
   );
 
   const handleSignIn = async (targetTradeId?: TradeId) => {
+    if (authBusy) return;
     setAuthBusy(true);
     setSyncNotice(null);
     try {
@@ -198,8 +199,23 @@ function AppContent() {
       writeLocalSession(true);
       navigatePostLogin(targetTradeId);
     } catch (err) {
-      console.error('Erreur connexion Google:', err);
-      setSyncNotice('La fenêtre de connexion Google a été fermée ou bloquée. Utilisez votre nom ci-dessus pour accéder à l’application.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setSyncNotice(
+          'Connexion Google annulée. Vous pouvez réessayer ou saisir votre nom ci-dessus pour entrer dans l’application.',
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setSyncNotice(
+          'La fenêtre de connexion Google a été bloquée par votre navigateur. Autorisez les fenêtres contextuelles ou saisissez votre nom ci-dessus.',
+        );
+      } else {
+        setSyncNotice(
+          'La connexion Google est momentanément indisponible. Saisissez votre nom ci-dessus pour accéder à l’application.',
+        );
+      }
     } finally {
       setAuthBusy(false);
     }

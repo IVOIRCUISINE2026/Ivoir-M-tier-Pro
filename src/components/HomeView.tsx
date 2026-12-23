@@ -199,7 +199,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Catalogue des 10 formations
               </h2>
               <p className="text-sm sm:text-base text-zinc-600 mt-2">
-                Choisissez un métier pour ouvrir ses 4 chapitres progressifs, exercices pratiques, devoirs corrigés et quiz.
+                Choisissez un métier pour ouvrir ses 10 chapitres progressifs, exercices pratiques, devoirs corrigés et quiz.
               </p>
             </div>
 

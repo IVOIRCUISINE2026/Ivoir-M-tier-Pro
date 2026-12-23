@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Info } from 'lucide-react';
-import { Chapter, TradeId } from '../types/curriculum';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Info } from 'lucide-react';
+import { Chapter, DiagramNode, DiagramSpec, TradeId } from '../types/curriculum';
 import { TradeIcon } from './TradeIcon';
 
 interface TradeDiagramProps {
@@ -13,6 +13,13 @@ export const TradeDiagram: React.FC<TradeDiagramProps> = ({ tradeId, chapter }) 
     chapter.hotspots && chapter.hotspots.length > 0 ? chapter.hotspots[0].id : null,
   );
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setActiveHotspotId(
+      chapter.hotspots && chapter.hotspots.length > 0 ? chapter.hotspots[0].id : null,
+    );
+    setImgFailed(false);
+  }, [chapter.id, chapter.hotspots]);
 
   const activeHotspot = chapter.hotspots?.find((h) => h.id === activeHotspotId);
   const hasPhoto = Boolean(chapter.imageUrl && !imgFailed);
@@ -96,23 +103,178 @@ export const TradeDiagram: React.FC<TradeDiagramProps> = ({ tradeId, chapter }) 
         </div>
       ) : null}
 
-      {/* Always render crisp interactive technical schematic when no photo or as visual technical complement */}
-      {(!hasPhoto || chapter.hotspots) && (
+      {/* Always render crisp interactive technical schematic when no photo, with hotspots, or with custom diagramSpec */}
+      {(!hasPhoto || chapter.hotspots || chapter.diagramSpec) && (
         <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
           <div className="px-4 py-3 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-700">
               <TradeIcon tradeId={tradeId} className="w-4 h-4 text-orange-600 shrink-0" />
               <span>Schéma pédagogique · Chapitre {chapter.number}</span>
             </div>
-            <span className="text-xs text-zinc-500 font-mono">Illustration technique</span>
+            <span className="text-xs text-zinc-500 font-mono">
+              {chapter.diagramSpec ? 'Illustration interactive' : 'Illustration technique'}
+            </span>
           </div>
           <div className="p-4 sm:p-6 bg-white flex items-center justify-center">
-            <SchematicCanvas diagramType={chapter.diagramType} />
+            {chapter.diagramSpec ? (
+              <StructuredDiagram spec={chapter.diagramSpec} />
+            ) : (
+              <SchematicCanvas diagramType={chapter.diagramType} />
+            )}
           </div>
           <p className="px-4 py-3 text-xs text-zinc-600 border-t border-zinc-100 bg-zinc-50/60">
             {chapter.imageCaption}
           </p>
         </div>
+      )}
+    </div>
+  );
+};
+
+const TONE_STYLES: Record<
+  NonNullable<DiagramNode['tone']>,
+  { card: string; active: string; badge: string; metric: string }
+> = {
+  orange: {
+    card: 'border-orange-200 bg-orange-50/50 hover:border-orange-400',
+    active: 'border-orange-600 bg-orange-50 ring-2 ring-orange-500/20',
+    badge: 'bg-orange-600 text-white',
+    metric: 'text-orange-700',
+  },
+  emerald: {
+    card: 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-400',
+    active: 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20',
+    badge: 'bg-emerald-600 text-white',
+    metric: 'text-emerald-700',
+  },
+  blue: {
+    card: 'border-sky-200 bg-sky-50/40 hover:border-sky-400',
+    active: 'border-sky-600 bg-sky-50 ring-2 ring-sky-500/20',
+    badge: 'bg-sky-600 text-white',
+    metric: 'text-sky-700',
+  },
+  amber: {
+    card: 'border-amber-200 bg-amber-50/40 hover:border-amber-400',
+    active: 'border-amber-600 bg-amber-50 ring-2 ring-amber-500/20',
+    badge: 'bg-amber-600 text-white',
+    metric: 'text-amber-700',
+  },
+  zinc: {
+    card: 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-400',
+    active: 'border-zinc-900 bg-zinc-100 ring-2 ring-zinc-400/25',
+    badge: 'bg-zinc-900 text-white',
+    metric: 'text-zinc-800',
+  },
+};
+
+const StructuredDiagram: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [spec.heading]);
+
+  const activeNode = spec.nodes[selectedIndex] || spec.nodes[0];
+
+  const renderNodeCard = (node: DiagramNode, idx: number, showIndex: boolean) => {
+    const tone = TONE_STYLES[node.tone || (idx % 2 === 0 ? 'orange' : 'zinc')];
+    const isActive = idx === selectedIndex;
+    return (
+      <button
+        key={`${node.label}-${idx}`}
+        type="button"
+        onClick={() => setSelectedIndex(idx)}
+        className={`w-full text-left rounded-xl border p-4 transition-all cursor-pointer ${
+          isActive ? tone.active : tone.card
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2 mb-1.5">
+          {showIndex && (
+            <span
+              className={`w-6 h-6 rounded-md font-mono text-[11px] font-bold flex items-center justify-center shrink-0 ${tone.badge}`}
+            >
+              {idx + 1}
+            </span>
+          )}
+          {node.metric && (
+            <span className={`font-mono text-[11px] font-semibold tabular-nums ml-auto ${tone.metric}`}>
+              {node.metric}
+            </span>
+          )}
+        </div>
+        <p className="font-display text-sm font-semibold text-zinc-900 leading-snug">
+          {node.label}
+        </p>
+        <p className="text-xs text-zinc-600 mt-1 line-clamp-2 leading-relaxed">
+          {node.detail}
+        </p>
+      </button>
+    );
+  };
+
+  return (
+    <div className="w-full max-w-4xl space-y-4">
+      <div className="text-center sm:text-left">
+        <h4 className="font-display text-base font-bold text-zinc-900">{spec.heading}</h4>
+        {spec.subtitle && (
+          <p className="text-xs text-zinc-500 mt-0.5">{spec.subtitle}</p>
+        )}
+      </div>
+
+      {spec.layout === 'flow' && (
+        <div className="flex flex-col md:flex-row md:items-stretch gap-2.5">
+          {spec.nodes.map((node, idx) => (
+            <React.Fragment key={`${node.label}-${idx}`}>
+              <div className="flex-1 min-w-0">{renderNodeCard(node, idx, true)}</div>
+              {idx < spec.nodes.length - 1 && (
+                <div className="hidden md:flex items-center justify-center text-orange-500 shrink-0">
+                  <ArrowRight className="w-4 h-4" />
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+
+      {spec.layout === 'compare' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {spec.nodes.map((node, idx) => renderNodeCard(node, idx, false))}
+        </div>
+      )}
+
+      {spec.layout === 'layers' && (
+        <div className="space-y-2">
+          {spec.nodes.map((node, idx) => renderNodeCard(node, idx, true))}
+        </div>
+      )}
+
+      {(spec.layout === 'grid' || spec.layout === 'steps') && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {spec.nodes.map((node, idx) =>
+            renderNodeCard(node, idx, spec.layout === 'steps'),
+          )}
+        </div>
+      )}
+
+      {activeNode && (
+        <div className="rounded-xl border border-orange-200 bg-orange-50/70 px-4 py-3.5 flex items-start gap-3">
+          <Info className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm text-zinc-800 leading-relaxed min-w-0">
+            <p className="font-semibold text-zinc-900">
+              {activeNode.label}
+              {activeNode.metric ? (
+                <span className="ml-2 font-mono text-xs text-orange-700 tabular-nums">
+                  ({activeNode.metric})
+                </span>
+              ) : null}
+            </p>
+            <p className="mt-0.5 text-zinc-700">{activeNode.detail}</p>
+          </div>
+        </div>
+      )}
+
+      {spec.note && (
+        <p className="text-[11px] text-zinc-500 italic">{spec.note}</p>
       )}
     </div>
   );

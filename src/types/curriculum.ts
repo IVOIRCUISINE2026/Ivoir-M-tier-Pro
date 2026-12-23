@@ -55,6 +55,21 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+export interface DiagramNode {
+  label: string;
+  detail: string;
+  metric?: string;
+  tone?: 'orange' | 'zinc' | 'emerald' | 'blue' | 'amber';
+}
+
+export interface DiagramSpec {
+  layout: 'flow' | 'grid' | 'steps' | 'compare' | 'layers';
+  heading: string;
+  subtitle?: string;
+  nodes: DiagramNode[];
+  note?: string;
+}
+
 export interface Chapter {
   id: string;
   number: number;
@@ -105,6 +120,7 @@ export interface Chapter {
     | 'ent-pricing'
     | 'ent-marketing'
     | 'ent-plan';
+  diagramSpec?: DiagramSpec;
   hotspots?: DiagramHotspot[];
   sections: CourseSection[];
   keyTakeaways: string[];
