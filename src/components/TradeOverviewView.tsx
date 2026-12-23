@@ -19,12 +19,14 @@ import { TradeIcon } from './TradeIcon';
 interface TradeOverviewViewProps {
   trade: Trade;
   progressMap: Record<string, ChapterProgress>;
+  isTradeUnlocked: boolean;
   onNavigate: (route: AppRoute) => void;
 }
 
 export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
   trade,
   progressMap,
+  isTradeUnlocked,
   onNavigate,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
@@ -36,6 +38,46 @@ export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
   });
   const targetChapter =
     nextChapterIndex >= 0 ? trade.chapters[nextChapterIndex] : trade.chapters[0];
+
+  if (!isTradeUnlocked) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <button
+          type="button"
+          onClick={() => onNavigate({ page: 'home' })}
+          className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 hover:text-orange-600 transition-colors mb-8 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Retour aux formations
+        </button>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-8 sm:p-10 text-center space-y-5">
+          <div className="w-14 h-14 rounded-2xl bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900">
+              {trade.title}
+            </h1>
+            <p className="text-sm sm:text-base text-zinc-600 max-w-lg mx-auto">
+              Ce métier est actuellement verrouillé. Souscrivez via la page Abonnement (paiement Wave) puis saisissez votre code d’accès unique pour le débloquer.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate({ page: 'subscription', preselectTradeId: trade.id })
+              }
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 transition-colors cursor-pointer"
+            >
+              Débloquer ce métier
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -108,7 +150,7 @@ export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm font-semibold hover:bg-emerald-100 transition-colors cursor-pointer"
               >
                 <Award className="w-4 h-4" />
-                Télécharger mon diplôme
+                Télécharger mon certificat de formation
               </button>
             )}
           </div>
@@ -149,7 +191,7 @@ export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
               Votre progression dans cette formation
             </h2>
             <p className="text-xs text-zinc-600 mt-0.5">
-              Validez les 4 composantes de chaque chapitre (cours, exercice, devoir, quiz) pour débloquer le diplôme.
+              Validez les 4 composantes de chaque chapitre (cours, exercice, devoir, quiz) pour débloquer le certificat de formation.
             </p>
           </div>
           <span className="font-mono text-xl font-semibold text-orange-600 tabular-nums">
@@ -320,12 +362,12 @@ export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
             </div>
             <div>
               <h3 className="font-display text-base font-semibold text-zinc-900">
-                Diplôme officiel Ivoir’Métier Pro — {trade.title}
+                Certificat de formation Ivoir’Métier Pro — {trade.title}
               </h3>
               <p className="text-sm text-zinc-600 mt-0.5">
                 {stats.isDiplomaUnlocked
                   ? 'Félicitations ! Tous vos cours, exercices, devoirs et quiz sont validés.'
-                  : `Encore ${stats.totalChapters - stats.completedChapters} chapitre(s) à valider pour débloquer votre diplôme imprimable.`}
+                  : `Encore ${stats.totalChapters - stats.completedChapters} chapitre(s) à valider pour débloquer votre certificat de formation imprimable.`}
               </p>
             </div>
           </div>
@@ -339,7 +381,7 @@ export const TradeOverviewView: React.FC<TradeOverviewViewProps> = ({
                 : 'bg-zinc-100 text-zinc-400 cursor-not-allowed'
             }`}
           >
-            {stats.isDiplomaUnlocked ? 'Afficher mon diplôme' : 'Bientôt débloqué'}
+            {stats.isDiplomaUnlocked ? 'Afficher mon certificat' : 'Bientôt débloqué'}
           </button>
         </div>
       </div>

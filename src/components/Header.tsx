@@ -7,7 +7,7 @@ interface HeaderProps {
   route: AppRoute;
   onNavigate: (route: AppRoute) => void;
   user: User | null;
-  onSignIn: () => void;
+  learnerName?: string;
   onSignOut: () => void;
   authBusy: boolean;
 }
@@ -16,7 +16,7 @@ export const Header: React.FC<HeaderProps> = ({
   route,
   onNavigate,
   user,
-  onSignIn,
+  learnerName,
   onSignOut,
   authBusy,
 }) => {
@@ -27,19 +27,24 @@ export const Header: React.FC<HeaderProps> = ({
       active: route.page === 'home' || route.page === 'trade' || route.page === 'chapter',
     },
     {
+      label: 'Abonnement',
+      target: { page: 'subscription' },
+      active: route.page === 'subscription',
+    },
+    {
       label: 'Progression',
       target: { page: 'progress' },
       active: route.page === 'progress',
     },
     {
-      label: 'Diplômes',
+      label: 'Certificats',
       target: { page: 'diplomas' },
       active: route.page === 'diplomas',
     },
     {
-      label: 'Contact',
-      target: { page: 'contact' },
-      active: route.page === 'contact',
+      label: 'Administration',
+      target: { page: 'admin' },
+      active: route.page === 'admin',
     },
   ];
 
@@ -78,36 +83,25 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Single primary action */}
         <div className="flex items-center gap-2 shrink-0">
-          {user ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              disabled={authBusy}
-              title={`Connecté en tant que ${user.displayName || user.email}`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800 hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              <UserIcon className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-              <span className="max-w-[110px] truncate">
-                {user.displayName?.split(' ')[0] || 'Compte'}
-              </span>
-              <LogOut className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              disabled={authBusy}
-              className="px-4 py-2 rounded-lg bg-orange-600 text-white text-xs sm:text-sm font-medium hover:bg-orange-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              {authBusy ? 'Connexion...' : 'Connexion'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onSignOut}
+            disabled={authBusy}
+            title={user ? `Connecté via Google (${user.displayName || user.email})` : 'Se déconnecter'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800 hover:border-orange-300 hover:text-orange-700 hover:bg-orange-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+          >
+            <UserIcon className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+            <span className="max-w-[110px] truncate">
+              {(user?.displayName || learnerName || 'Compte').split(' ')[0]}
+            </span>
+            <LogOut className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          </button>
         </div>
       </div>
 
       {/* Mobile compact single-line nav strip */}
       <nav
-        className="md:hidden flex items-center justify-around border-t border-zinc-100 bg-white px-2"
+        className="md:hidden flex items-center justify-between gap-1 overflow-x-auto border-t border-zinc-100 bg-white px-2"
         aria-label="Navigation mobile"
       >
         {navItems.map((item) => (

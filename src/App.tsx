@@ -6,6 +6,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
+import { WelcomeView } from './components/WelcomeView';
+import { SubscriptionView } from './components/SubscriptionView';
+import { AdminView } from './components/AdminView';
 import { HomeView } from './components/HomeView';
 import { TradeOverviewView } from './components/TradeOverviewView';
 import { ChapterWorkspace } from './components/ChapterWorkspace';
@@ -13,7 +16,21 @@ import { ProgressView } from './components/ProgressView';
 import { DiplomaView } from './components/DiplomaView';
 import { ContactView } from './components/ContactView';
 import { getTradeById } from './data/curriculum';
-import { AppRoute, ChapterProgress, DiplomaRecord } from './types/curriculum';
+import {
+  AccessCodeRecord,
+  AppRoute,
+  ChapterProgress,
+  DiplomaRecord,
+  TradeId,
+} from './types/curriculum';
+import {
+  loadAccessCodes,
+  loadPricePerTradeFcfa,
+  loadUnlockedTradeIds,
+  saveAccessCodes,
+  savePricePerTradeFcfa,
+  saveUnlockedTradeIds,
+} from './lib/accessCodes';
 import {
   createEmptyChapterProgress,
   getProgressKey,
@@ -39,6 +56,28 @@ import {
   User,
 } from './firebase';
 
+const LOCAL_SESSION_KEY = 'ivoir_metier_pro_session_v1';
+
+function readLocalSession(): boolean {
+  try {
+    return localStorage.getItem(LOCAL_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeLocalSession(active: boolean): void {
+  try {
+    if (active) {
+      localStorage.setItem(LOCAL_SESSION_KEY, '1');
+    } else {
+      localStorage.removeItem(LOCAL_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function AppContent() {
   const [route, setRoute] = useState<AppRoute>({ page: 'home' });
   const [progressMap, setProgressMap] = useState<Record<string, ChapterProgress>>(() =>
@@ -48,6 +87,16 @@ function AppContent() {
     loadLocalDiplomas(),
   );
   const [learnerName, setLearnerName] = useState<string>(() => loadLocalLearnerName());
+  const [localSessionActive, setLocalSessionActive] = useState<boolean>(() => readLocalSession());
+  const [unlockedTradeIds, setUnlockedTradeIds] = useState<TradeId[]>(() =>
+    loadUnlockedTradeIds(),
+  );
+  const [accessCodes, setAccessCodes] = useState<AccessCodeRecord[]>(() =>
+    loadAccessCodes(),
+  );
+  const [pricePerTradeFcfa, setPricePerTradeFcfa] = useState<number>(() =>
+    loadPricePerTradeFcfa(),
+  );
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -120,7 +169,23 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleSignIn = async () => {
+  const navigatePostLogin = useCallback(
+    (targetTradeId?: TradeId) => {
+      if (unlockedTradeIds.length === 0) {
+        setRoute({ page: 'subscription', preselectTradeId: targetTradeId });
+      } else if (targetTradeId && unlockedTradeIds.includes(targetTradeId)) {
+        setRoute({ page: 'trade', tradeId: targetTradeId });
+      } else if (targetTradeId) {
+        setRoute({ page: 'subscription', preselectTradeId: targetTradeId });
+      } else {
+        setRoute({ page: 'home' });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [unlockedTradeIds],
+  );
+
+  const handleSignIn = async (targetTradeId?: TradeId) => {
     setAuthBusy(true);
     setSyncNotice(null);
     try {
@@ -129,20 +194,59 @@ function AppContent() {
         setLearnerName(signedIn.displayName);
         saveLocalLearnerName(signedIn.displayName);
       }
+      setLocalSessionActive(true);
+      writeLocalSession(true);
+      navigatePostLogin(targetTradeId);
     } catch (err) {
       console.error('Erreur connexion Google:', err);
-      setSyncNotice('La fenêtre de connexion a été fermée ou bloquée. Vous pouvez continuer à apprendre sans compte.');
+      setSyncNotice('La fenêtre de connexion Google a été fermée ou bloquée. Utilisez votre nom ci-dessus pour accéder à l’application.');
     } finally {
       setAuthBusy(false);
     }
   };
 
+  const handleLocalLogin = (name: string, targetTradeId?: TradeId) => {
+    setSyncNotice(null);
+    setLearnerName(name);
+    saveLocalLearnerName(name);
+    setLocalSessionActive(true);
+    writeLocalSession(true);
+    navigatePostLogin(targetTradeId);
+  };
+
+  const handleUpdateAccessCodes = useCallback((nextCodes: AccessCodeRecord[]) => {
+    setAccessCodes(nextCodes);
+    saveAccessCodes(nextCodes);
+  }, []);
+
+  const handleUpdatePrice = useCallback((nextPrice: number) => {
+    setPricePerTradeFcfa(nextPrice);
+    savePricePerTradeFcfa(nextPrice);
+  }, []);
+
+  const handleRedeemSuccess = useCallback(
+    (nextUnlocked: TradeId[], nextCodes: AccessCodeRecord[]) => {
+      setUnlockedTradeIds(nextUnlocked);
+      saveUnlockedTradeIds(nextUnlocked);
+      setAccessCodes(nextCodes);
+      saveAccessCodes(nextCodes);
+    },
+    [],
+  );
+
   const handleSignOut = async () => {
     setAuthBusy(true);
+    setSyncNotice(null);
     try {
-      await signOutUser();
+      if (user) {
+        await signOutUser();
+      }
     } finally {
+      setLocalSessionActive(false);
+      writeLocalSession(false);
+      setRoute({ page: 'home' });
       setAuthBusy(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -185,21 +289,73 @@ function AppContent() {
       });
       if (user) {
         void issueCloudDiploma(user.uid, diploma).catch((err) => {
-          console.error('Échec émission cloud diplôme:', err);
+          console.error('Échec émission cloud certificat de formation:', err);
         });
       }
     },
     [user],
   );
 
+  const effectiveLearnerLabel = user?.displayName || learnerName || undefined;
+  const isAuthenticated = Boolean(user || localSessionActive);
+
+  if (!isAuthenticated) {
+    return (
+      <WelcomeView
+        defaultName={learnerName}
+        authBusy={authBusy}
+        notice={syncNotice}
+        onGoogleLogin={(tradeId) => void handleSignIn(tradeId)}
+        onLocalLogin={handleLocalLogin}
+      />
+    );
+  }
+
   const renderMain = () => {
+    if (route.page === 'subscription') {
+      return (
+        <SubscriptionView
+          preselectTradeId={route.preselectTradeId}
+          unlockedTradeIds={unlockedTradeIds}
+          accessCodes={accessCodes}
+          pricePerTradeFcfa={pricePerTradeFcfa}
+          learnerName={learnerName}
+          onRedeemSuccess={handleRedeemSuccess}
+          onNavigate={handleNavigate}
+        />
+      );
+    }
+
+    if (route.page === 'admin') {
+      return (
+        <AdminView
+          accessCodes={accessCodes}
+          pricePerTradeFcfa={pricePerTradeFcfa}
+          onUpdateCodes={handleUpdateAccessCodes}
+          onUpdatePrice={handleUpdatePrice}
+          onNavigate={handleNavigate}
+        />
+      );
+    }
+
     if (route.page === 'trade') {
       const trade = getTradeById(route.tradeId);
-      if (!trade) return <HomeView progressMap={progressMap} onNavigate={handleNavigate} />;
+      if (!trade) {
+        return (
+          <HomeView
+            progressMap={progressMap}
+            unlockedTradeIds={unlockedTradeIds}
+            onNavigate={handleNavigate}
+            onSignOut={() => void handleSignOut()}
+            learnerLabel={effectiveLearnerLabel}
+          />
+        );
+      }
       return (
         <TradeOverviewView
           trade={trade}
           progressMap={progressMap}
+          isTradeUnlocked={unlockedTradeIds.includes(trade.id)}
           onNavigate={handleNavigate}
         />
       );
@@ -209,7 +365,25 @@ function AppContent() {
       const trade = getTradeById(route.tradeId);
       const chapter = trade?.chapters.find((c) => c.id === route.chapterId);
       if (!trade || !chapter) {
-        return <HomeView progressMap={progressMap} onNavigate={handleNavigate} />;
+        return (
+          <HomeView
+            progressMap={progressMap}
+            unlockedTradeIds={unlockedTradeIds}
+            onNavigate={handleNavigate}
+            onSignOut={() => void handleSignOut()}
+            learnerLabel={effectiveLearnerLabel}
+          />
+        );
+      }
+      if (!unlockedTradeIds.includes(trade.id)) {
+        return (
+          <TradeOverviewView
+            trade={trade}
+            progressMap={progressMap}
+            isTradeUnlocked={false}
+            onNavigate={handleNavigate}
+          />
+        );
       }
       const key = getProgressKey(trade.id, chapter.id);
       const progress =
@@ -229,6 +403,7 @@ function AppContent() {
       return (
         <ProgressView
           progressMap={progressMap}
+          unlockedTradeIds={unlockedTradeIds}
           isSignedIn={Boolean(user)}
           onSignIn={() => void handleSignIn()}
           onNavigate={handleNavigate}
@@ -240,6 +415,7 @@ function AppContent() {
       return (
         <DiplomaView
           selectedTradeId={route.tradeId}
+          unlockedTradeIds={unlockedTradeIds}
           progressMap={progressMap}
           diplomas={diplomas}
           learnerName={learnerName}
@@ -254,7 +430,15 @@ function AppContent() {
       return <ContactView onNavigate={handleNavigate} />;
     }
 
-    return <HomeView progressMap={progressMap} onNavigate={handleNavigate} />;
+    return (
+      <HomeView
+        progressMap={progressMap}
+        unlockedTradeIds={unlockedTradeIds}
+        onNavigate={handleNavigate}
+        onSignOut={() => void handleSignOut()}
+        learnerLabel={effectiveLearnerLabel}
+      />
+    );
   };
 
   return (
@@ -263,7 +447,7 @@ function AppContent() {
         route={route}
         onNavigate={handleNavigate}
         user={user}
-        onSignIn={() => void handleSignIn()}
+        learnerName={learnerName}
         onSignOut={() => void handleSignOut()}
         authBusy={authBusy}
       />
@@ -302,6 +486,13 @@ function AppContent() {
             </button>
             <button
               type="button"
+              onClick={() => handleNavigate({ page: 'subscription' })}
+              className="hover:text-orange-600 cursor-pointer"
+            >
+              Abonnement
+            </button>
+            <button
+              type="button"
               onClick={() => handleNavigate({ page: 'progress' })}
               className="hover:text-orange-600 cursor-pointer"
             >
@@ -312,7 +503,7 @@ function AppContent() {
               onClick={() => handleNavigate({ page: 'diplomas' })}
               className="hover:text-orange-600 cursor-pointer"
             >
-              Diplômes
+              Certificats de formation
             </button>
             <button
               type="button"
@@ -320,6 +511,13 @@ function AppContent() {
               className="hover:text-orange-600 cursor-pointer"
             >
               Contact
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate({ page: 'admin' })}
+              className="hover:text-orange-600 cursor-pointer"
+            >
+              Administration
             </button>
           </div>
         </div>

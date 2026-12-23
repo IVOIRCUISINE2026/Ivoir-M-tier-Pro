@@ -17,7 +17,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
           Conception & contact officiel
         </h1>
         <p className="text-base text-zinc-600 mt-3 leading-relaxed">
-          Ivoir’Métier Pro a été conçu pour offrir à chaque jeune, artisan et entrepreneur un accès gratuit et structuré à dix métiers pratiques porteurs d’emploi en Côte d’Ivoire et en Afrique de l’Ouest.
+          Ivoir’Métier Pro a été conçu pour offrir à chaque jeune, artisan et entrepreneur un accès structuré à dix métiers pratiques porteurs d’emploi en Côte d’Ivoire et en Afrique de l’Ouest.
         </p>
       </div>
 
@@ -46,6 +46,18 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
                 <p className="font-mono font-semibold">00225 0704002387</p>
               </div>
             </a>
+
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'subscription' })}
+              className="w-full text-left flex items-center gap-3 p-3.5 rounded-xl bg-orange-50 hover:bg-orange-100/80 text-orange-950 transition-colors cursor-pointer"
+            >
+              <Phone className="w-5 h-5 text-orange-600 shrink-0" />
+              <div>
+                <p className="text-xs text-orange-800">Paiement abonnement Wave</p>
+                <p className="font-mono font-semibold">0704002487</p>
+              </div>
+            </button>
 
             <a
               href="https://wa.me/2250704002387"
@@ -77,7 +89,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
               <li className="flex items-start gap-2.5">
                 <Award className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
                 <span>
-                  Un système rigoureux où le diplôme n’est débloqué qu’après validation complète des cours, exercices, devoirs et quiz.
+                  Un système rigoureux où le certificat de formation n’est débloqué qu’après validation complète des cours, exercices, devoirs et quiz.
                 </span>
               </li>
             </ul>

@@ -1,12 +1,13 @@
 import React from 'react';
-import { ArrowRight, Award, CheckCircle2, Cloud, HardDrive } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, Cloud, HardDrive, Lock } from 'lucide-react';
 import { TOTAL_CHAPTERS, TRADES } from '../data/curriculum';
-import { AppRoute, ChapterProgress } from '../types/curriculum';
+import { AppRoute, ChapterProgress, TradeId } from '../types/curriculum';
 import { getTradeStats } from '../lib/progressUtils';
 import { TradeIcon } from './TradeIcon';
 
 interface ProgressViewProps {
   progressMap: Record<string, ChapterProgress>;
+  unlockedTradeIds: TradeId[];
   isSignedIn: boolean;
   onSignIn: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -14,13 +15,16 @@ interface ProgressViewProps {
 
 export const ProgressView: React.FC<ProgressViewProps> = ({
   progressMap,
+  unlockedTradeIds,
   isSignedIn,
   onSignIn,
   onNavigate,
 }) => {
+  const unlockedSet = new Set(unlockedTradeIds);
   const rows = TRADES.map((trade) => ({
     trade,
     stats: getTradeStats(trade, progressMap),
+    isUnlocked: unlockedSet.has(trade.id),
   }));
 
   const totalCompleted = rows.reduce((s, r) => s + r.stats.completedChapters, 0);
@@ -111,55 +115,80 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 text-sm">
-              {rows.map(({ trade, stats }) => (
+              {rows.map(({ trade, stats, isUnlocked }) => (
                 <tr key={trade.id} className="hover:bg-orange-50/30 transition-colors">
                   <td className="py-4 px-5">
                     <div className="flex items-center gap-3 min-w-[200px]">
-                      <div className="w-9 h-9 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                        <TradeIcon tradeId={trade.id} className="w-4 h-4" />
+                      <div
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                          isUnlocked
+                            ? 'bg-orange-50 text-orange-600'
+                            : 'bg-zinc-100 text-zinc-400'
+                        }`}
+                      >
+                        {isUnlocked ? (
+                          <TradeIcon tradeId={trade.id} className="w-4 h-4" />
+                        ) : (
+                          <Lock className="w-4 h-4" />
+                        )}
                       </div>
                       <div>
                         <p className="font-medium text-zinc-900">{trade.title}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="w-24 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                stats.isDiplomaUnlocked ? 'bg-emerald-600' : 'bg-orange-600'
-                              }`}
-                              style={{ width: `${stats.percent}%` }}
-                            />
+                        {isUnlocked ? (
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="w-24 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  stats.isDiplomaUnlocked ? 'bg-emerald-600' : 'bg-orange-600'
+                                }`}
+                                style={{ width: `${stats.percent}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                              {stats.percent}%
+                            </span>
                           </div>
-                          <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                            {stats.percent}%
-                          </span>
-                        </div>
+                        ) : (
+                          <p className="text-xs text-zinc-400 mt-0.5">Verrouillé</p>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td className="py-4 px-4 text-center font-mono text-xs tabular-nums text-zinc-700">
-                    {stats.coursesRead}/{stats.totalChapters}
+                    {isUnlocked ? `${stats.coursesRead}/${stats.totalChapters}` : '—'}
                   </td>
                   <td className="py-4 px-4 text-center font-mono text-xs tabular-nums text-zinc-700">
-                    {stats.exercisesDone}/{stats.totalChapters}
+                    {isUnlocked ? `${stats.exercisesDone}/${stats.totalChapters}` : '—'}
                   </td>
                   <td className="py-4 px-4 text-center font-mono text-xs tabular-nums text-zinc-700">
-                    {stats.homeworkSubmitted}/{stats.totalChapters}
+                    {isUnlocked ? `${stats.homeworkSubmitted}/${stats.totalChapters}` : '—'}
                   </td>
                   <td className="py-4 px-4 text-center font-mono text-xs tabular-nums text-zinc-700">
-                    {stats.quizzesPassed}/{stats.totalChapters}
+                    {isUnlocked ? `${stats.quizzesPassed}/${stats.totalChapters}` : '—'}
                   </td>
                   <td className="py-4 px-4 text-center font-mono text-xs tabular-nums text-zinc-900 font-medium">
-                    {stats.averageScore > 0 ? `${stats.averageScore}%` : '—'}
+                    {isUnlocked && stats.averageScore > 0 ? `${stats.averageScore}%` : '—'}
                   </td>
                   <td className="py-4 px-5 text-right whitespace-nowrap">
-                    {stats.isDiplomaUnlocked ? (
+                    {!isUnlocked ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate({ page: 'subscription', preselectTradeId: trade.id })
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-orange-600 cursor-pointer"
+                      >
+                        Débloquer
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : stats.isDiplomaUnlocked ? (
                       <button
                         type="button"
                         onClick={() => onNavigate({ page: 'diplomas', tradeId: trade.id })}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
                       >
                         <Award className="w-4 h-4" />
-                        Diplôme
+                        Certificat de formation
                       </button>
                     ) : (
                       <button

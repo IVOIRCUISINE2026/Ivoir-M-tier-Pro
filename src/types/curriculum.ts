@@ -156,8 +156,21 @@ export interface DiplomaRecord {
   status: 'issued';
 }
 
+export interface AccessCodeRecord {
+  code: string;
+  tradeIds: TradeId[];
+  learnerNote: string;
+  amountFcfa: number;
+  createdAt: string;
+  status: 'active' | 'used' | 'revoked';
+  usedBy?: string;
+  usedAt?: string;
+}
+
 export type AppRoute =
   | { page: 'home' }
+  | { page: 'subscription'; preselectTradeId?: TradeId }
+  | { page: 'admin' }
   | { page: 'trade'; tradeId: TradeId }
   | { page: 'chapter'; tradeId: TradeId; chapterId: string }
   | { page: 'progress' }

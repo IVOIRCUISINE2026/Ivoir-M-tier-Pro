@@ -244,7 +244,7 @@ export const ChapterWorkspace: React.FC<ChapterWorkspaceProps> = ({
               <p className="text-sm text-emerald-800 mt-0.5">
                 {nextChapter
                   ? `Vous avez débloqué le chapitre suivant : ${nextChapter.title}.`
-                  : 'Votre diplôme officiel Ivoir’Métier Pro est maintenant prêt à être imprimé.'}
+                  : 'Votre certificat de formation Ivoir’Métier Pro est maintenant prêt à être imprimé.'}
               </p>
             </div>
           </div>
@@ -270,7 +270,7 @@ export const ChapterWorkspace: React.FC<ChapterWorkspaceProps> = ({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Award className="w-4 h-4" />
-              Obtenir mon diplôme
+              Obtenir mon certificat de formation
             </button>
           )}
         </div>
@@ -806,7 +806,7 @@ export const ChapterWorkspace: React.FC<ChapterWorkspaceProps> = ({
             }`}
           >
             <Award className="w-4 h-4" />
-            Mon diplôme
+            Mon certificat de formation
           </button>
         )}
       </div>

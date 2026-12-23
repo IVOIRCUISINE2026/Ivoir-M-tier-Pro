@@ -11,6 +11,7 @@ import { TradeIcon } from './TradeIcon';
 
 interface DiplomaViewProps {
   selectedTradeId?: TradeId;
+  unlockedTradeIds: TradeId[];
   progressMap: Record<string, ChapterProgress>;
   diplomas: Record<string, DiplomaRecord>;
   learnerName: string;
@@ -21,6 +22,7 @@ interface DiplomaViewProps {
 
 export const DiplomaView: React.FC<DiplomaViewProps> = ({
   selectedTradeId,
+  unlockedTradeIds,
   progressMap,
   diplomas,
   learnerName,
@@ -28,17 +30,22 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
   onIssueDiploma,
   onNavigate,
 }) => {
+  const unlockedSet = useMemo(() => new Set(unlockedTradeIds), [unlockedTradeIds]);
+
   const tradeStates = useMemo(
     () =>
       TRADES.map((trade) => ({
         trade,
         stats: getTradeStats(trade, progressMap),
         issued: diplomas[trade.id],
+        isSubscribed: unlockedSet.has(trade.id),
       })),
-    [progressMap, diplomas],
+    [progressMap, diplomas, unlockedSet],
   );
 
-  const firstUnlocked = tradeStates.find((t) => t.stats.isDiplomaUnlocked)?.trade.id;
+  const firstUnlocked =
+    tradeStates.find((t) => t.stats.isDiplomaUnlocked)?.trade.id ||
+    tradeStates.find((t) => t.isSubscribed)?.trade.id;
   const [activeTradeId, setActiveTradeId] = useState<TradeId>(
     selectedTradeId || firstUnlocked || 'solaire',
   );
@@ -46,7 +53,7 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
 
   const activeEntry =
     tradeStates.find((t) => t.trade.id === activeTradeId) || tradeStates[0];
-  const { trade, stats, issued } = activeEntry;
+  const { trade, stats, issued, isSubscribed } = activeEntry;
 
   const displayName =
     issued?.learnerName || learnerName.trim() || 'Nom et Prénom du Lauréat';
@@ -88,15 +95,15 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
       <div className="no-print mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-900 tracking-tight">
-            Diplômes Ivoir’Métier Pro
+            Certificats de formation Ivoir’Métier Pro
           </h1>
           <p className="text-sm sm:text-base text-zinc-600 mt-2 max-w-2xl">
-            Le diplôme officiel est délivré automatiquement dès que tous les cours, exercices pratiques, devoirs et quiz d’un métier sont validés.
+            Le certificat de formation officiel est délivré automatiquement dès que tous les cours, exercices pratiques, devoirs et quiz d’un métier sont validés.
           </p>
         </div>
         <div className="font-mono text-sm text-zinc-700 tabular-nums shrink-0">
           <span className="font-semibold text-orange-600">{unlockedCount}</span> / {TRADES.length}{' '}
-          diplôme{unlockedCount > 1 ? 's' : ''} débloqué{unlockedCount > 1 ? 's' : ''}
+          certificat{unlockedCount > 1 ? 's' : ''} de formation débloqué{unlockedCount > 1 ? 's' : ''}
         </div>
       </div>
 
@@ -158,7 +165,7 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
                 htmlFor="diploma-learner-name"
                 className="block text-xs font-semibold text-zinc-700 mb-1.5"
               >
-                Nom et prénom inscrits sur le diplôme
+                Nom et prénom inscrits sur le certificat de formation
               </label>
               <input
                 id="diploma-learner-name"
@@ -179,7 +186,7 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
                   onClick={handleSaveAndIssue}
                   className="px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Émettre mon diplôme
+                  Émettre mon certificat
                 </button>
               )}
               <button
@@ -208,7 +215,7 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
                     Ivoir’<span className="text-orange-600">Métier</span> Pro
                   </p>
                   <p className="text-xs text-zinc-500 mt-1">
-                    Plateforme de Formations Professionnelles Gratuites · Côte d’Ivoire
+                    Plateforme de Formations Professionnelles · Côte d’Ivoire
                   </p>
                 </div>
                 <div className="text-right font-mono text-xs text-zinc-500">
@@ -222,7 +229,7 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
               {/* Main diploma prose */}
               <div className="text-center max-w-2xl mx-auto space-y-4">
                 <p className="text-xs font-semibold text-orange-600 tracking-wider uppercase">
-                  Attestation & Diplôme de Compétence
+                  Certificat de Formation Officiel
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-bold text-zinc-900 tracking-tight">
                   {trade.title}
@@ -315,19 +322,27 @@ export const DiplomaView: React.FC<DiplomaViewProps> = ({
                     <Lock className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                     <div className="text-sm">
                       <p className="font-semibold text-zinc-900">
-                        Diplôme en attente de validation
+                        {isSubscribed
+                          ? 'Certificat de formation en attente de validation'
+                          : 'Métier non débloqué'}
                       </p>
                       <p className="text-zinc-600 mt-0.5">
-                        Cours {stats.coursesRead}/{stats.totalChapters} · Exercices {stats.exercisesDone}/{stats.totalChapters} · Devoirs {stats.homeworkSubmitted}/{stats.totalChapters} · Quiz {stats.quizzesPassed}/{stats.totalChapters}
+                        {isSubscribed
+                          ? `Cours ${stats.coursesRead}/${stats.totalChapters} · Exercices ${stats.exercisesDone}/${stats.totalChapters} · Devoirs ${stats.homeworkSubmitted}/${stats.totalChapters} · Quiz ${stats.quizzesPassed}/${stats.totalChapters}`
+                          : 'Souscrivez à ce métier via la page Abonnement (Wave) pour commencer la formation.'}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate({ page: 'trade', tradeId: trade.id })}
+                    onClick={() =>
+                      isSubscribed
+                        ? onNavigate({ page: 'trade', tradeId: trade.id })
+                        : onNavigate({ page: 'subscription', preselectTradeId: trade.id })
+                    }
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Terminer le parcours
+                    {isSubscribed ? 'Terminer le parcours' : 'Débloquer ce métier'}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

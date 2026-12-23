@@ -5,17 +5,22 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Lock,
+  LogOut,
   PenLine,
   Search,
 } from 'lucide-react';
 import { HERO_IMAGE, TOTAL_CHAPTERS, TRADES } from '../data/curriculum';
-import { AppRoute, ChapterProgress, TradeCategory } from '../types/curriculum';
+import { AppRoute, ChapterProgress, TradeCategory, TradeId } from '../types/curriculum';
 import { getTradeStats } from '../lib/progressUtils';
 import { TradeIcon } from './TradeIcon';
 
 interface HomeViewProps {
   progressMap: Record<string, ChapterProgress>;
+  unlockedTradeIds: TradeId[];
   onNavigate: (route: AppRoute) => void;
+  onSignOut: () => void;
+  learnerLabel?: string;
 }
 
 const CATEGORIES: Array<'Tous' | TradeCategory> = [
@@ -25,10 +30,18 @@ const CATEGORIES: Array<'Tous' | TradeCategory> = [
   'Numérique & Gestion',
 ];
 
-export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) => {
+export const HomeView: React.FC<HomeViewProps> = ({
+  progressMap,
+  unlockedTradeIds,
+  onNavigate,
+  onSignOut,
+  learnerLabel,
+}) => {
   const [selectedCategory, setSelectedCategory] = useState<'Tous' | TradeCategory>('Tous');
   const [searchQuery, setSearchQuery] = useState('');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+  const unlockedSet = useMemo(() => new Set(unlockedTradeIds), [unlockedTradeIds]);
 
   const filteredTrades = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -69,7 +82,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center">
             <p className="text-sm font-semibold text-orange-600 mb-3">
-              Formations gratuites en ligne · Côte d’Ivoire
+              Formations professionnelles en ligne · Côte d’Ivoire
             </p>
             <h1
               className="font-display text-zinc-900 font-bold tracking-tight leading-[1.08] mb-5"
@@ -78,7 +91,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
               Apprendre un métier concret, pas à pas.
             </h1>
             <p className="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-xl mb-8">
-              Dix parcours professionnels complets sur <strong className="font-semibold text-zinc-900">Ivoir’Métier Pro</strong> : chapitres illustrés, exercices pratiques, devoirs avec corrigés, quiz de validation et diplôme officiel à la clé.
+              Dix parcours professionnels complets sur <strong className="font-semibold text-zinc-900">Ivoir’Métier Pro</strong> : chapitres illustrés, exercices pratiques, devoirs avec corrigés, quiz de validation et certificat de formation officiel à la clé.
             </p>
 
             <div className="flex flex-wrap items-center gap-4">
@@ -90,13 +103,23 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
                 Voir les cours
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ page: 'diplomas' })}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 text-sm font-medium hover:bg-zinc-50 hover:border-zinc-300 transition-colors cursor-pointer"
-              >
-                Voir mon diplôme
-              </button>
+              {unlockedTradeIds.length < TRADES.length ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'subscription' })}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 text-sm font-semibold hover:bg-orange-100 transition-colors cursor-pointer"
+                >
+                  Débloquer d’autres métiers
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'diplomas' })}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 text-sm font-medium hover:bg-zinc-50 hover:border-zinc-300 transition-colors cursor-pointer"
+                >
+                  Voir mon certificat de formation
+                </button>
+              )}
             </div>
           </div>
 
@@ -126,7 +149,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
                   Conception · Jean Cyrille Ahoret
                 </p>
                 <p className="text-sm sm:text-base font-medium text-white">
-                  10 métiers pratiques accessibles gratuitement sur téléphone et ordinateur
+                  {unlockedTradeIds.length}/{TRADES.length} métier{unlockedTradeIds.length > 1 ? 's' : ''} débloqué{unlockedTradeIds.length > 1 ? 's' : ''} sur votre compte
                 </p>
               </div>
             </div>
@@ -158,7 +181,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
               {unlockedDiplomas}
             </p>
             <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-              Diplôme{unlockedDiplomas > 1 ? 's' : ''} débloqué{unlockedDiplomas > 1 ? 's' : ''}
+              Certificat{unlockedDiplomas > 1 ? 's' : ''} de formation débloqué{unlockedDiplomas > 1 ? 's' : ''}
             </p>
           </div>
         </div>
@@ -235,23 +258,48 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
             ) : (
               filteredTrades.map((trade) => {
                 const stats = getTradeStats(trade, progressMap);
+                const isUnlocked = unlockedSet.has(trade.id);
                 return (
                   <button
                     key={trade.id}
                     type="button"
-                    onClick={() => onNavigate({ page: 'trade', tradeId: trade.id })}
-                    className="w-full text-left px-5 sm:px-7 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-orange-50/50 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:bg-orange-50"
+                    onClick={() =>
+                      isUnlocked
+                        ? onNavigate({ page: 'trade', tradeId: trade.id })
+                        : onNavigate({ page: 'subscription', preselectTradeId: trade.id })
+                    }
+                    className={`w-full text-left px-5 sm:px-7 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors cursor-pointer group focus-visible:outline-none ${
+                      isUnlocked
+                        ? 'hover:bg-orange-50/50 focus-visible:bg-orange-50'
+                        : 'bg-zinc-50/50 hover:bg-orange-50/30'
+                    }`}
                   >
                     <div className="flex items-start sm:items-center gap-4 min-w-0">
                       <span className="font-mono text-xs font-semibold text-zinc-400 tabular-nums w-6 shrink-0 pt-2 sm:pt-0">
                         {String(trade.order).padStart(2, '0')}
                       </span>
-                      <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 group-hover:bg-orange-600 group-hover:text-white transition-colors">
-                        <TradeIcon tradeId={trade.id} className="w-5 h-5" />
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                          isUnlocked
+                            ? 'bg-orange-50 text-orange-600 group-hover:bg-orange-600 group-hover:text-white'
+                            : 'bg-zinc-200 text-zinc-500'
+                        }`}
+                      >
+                        {isUnlocked ? (
+                          <TradeIcon tradeId={trade.id} className="w-5 h-5" />
+                        ) : (
+                          <Lock className="w-4 h-4" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                          <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900 group-hover:text-orange-700 transition-colors">
+                          <h3
+                            className={`font-display text-base sm:text-lg font-semibold transition-colors ${
+                              isUnlocked
+                                ? 'text-zinc-900 group-hover:text-orange-700'
+                                : 'text-zinc-700 group-hover:text-zinc-900'
+                            }`}
+                          >
                             {trade.title}
                           </h3>
                           <span className="text-xs text-zinc-500">
@@ -265,7 +313,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
                     </div>
 
                     <div className="flex items-center justify-between md:justify-end gap-5 pl-10 md:pl-0 shrink-0">
-                      {stats.completedChapters > 0 && (
+                      {isUnlocked && stats.completedChapters > 0 && (
                         <div className="flex items-center gap-2.5">
                           <div className="w-20 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
                             <div
@@ -281,23 +329,36 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
                         </div>
                       )}
 
-                      {stats.isDiplomaUnlocked ? (
+                      {!isUnlocked ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 whitespace-nowrap shrink-0">
+                          <Lock className="w-3.5 h-3.5" />
+                          Verrouillé
+                        </span>
+                      ) : stats.isDiplomaUnlocked ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap shrink-0">
                           <CheckCircle2 className="w-4 h-4" />
-                          Diplômé
+                          Certifié
                         </span>
                       ) : (
                         <span className="text-xs font-semibold text-orange-700 whitespace-nowrap shrink-0">
-                          Gratuit
+                          Débloqué
                         </span>
                       )}
 
-                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-zinc-900 group-hover:text-orange-600 whitespace-nowrap shrink-0 transition-colors">
-                        {stats.completedChapters > 0 && !stats.isDiplomaUnlocked
-                          ? 'Continuer'
-                          : stats.isDiplomaUnlocked
-                            ? 'Voir diplôme'
-                            : 'Ouvrir'}
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                          isUnlocked
+                            ? 'text-zinc-900 group-hover:text-orange-600'
+                            : 'text-orange-600 group-hover:text-orange-700'
+                        }`}
+                      >
+                        {!isUnlocked
+                          ? 'Débloquer'
+                          : stats.completedChapters > 0 && !stats.isDiplomaUnlocked
+                            ? 'Continuer'
+                            : stats.isDiplomaUnlocked
+                              ? 'Voir certificat'
+                              : 'Ouvrir'}
                         <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </div>
@@ -313,10 +374,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="max-w-2xl mb-10">
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tracking-tight">
-            Un parcours clair jusqu’au diplôme
+            Un parcours clair jusqu’au certificat de formation
           </h2>
           <p className="text-sm sm:text-base text-zinc-600 mt-2">
-            Chaque chapitre validé débloque automatiquement le chapitre suivant. La validation complète du métier délivre votre diplôme officiel.
+            Chaque chapitre validé débloque automatiquement le chapitre suivant. La validation complète du métier délivre votre certificat de formation officiel.
           </p>
         </div>
 
@@ -343,8 +404,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
             {
               num: '04',
               icon: Award,
-              title: 'Quiz & diplôme imprimable',
-              desc: 'Réussissez le quiz (67 % minimum) sur chaque chapitre pour débloquer le diplôme Ivoir’Métier Pro.',
+              title: 'Quiz & certificat de formation',
+              desc: 'Réussissez le quiz (67 % minimum) sur chaque chapitre pour débloquer le certificat de formation Ivoir’Métier Pro.',
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -368,6 +429,26 @@ export const HomeView: React.FC<HomeViewProps> = ({ progressMap, onNavigate }) =
               </div>
             );
           })}
+        </div>
+
+        {/* Déconnexion option at the bottom of the Formations section */}
+        <div className="mt-12 pt-8 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-sm text-zinc-600">
+            <p className="font-medium text-zinc-900">
+              {learnerLabel ? `Connecté : ${learnerLabel}` : 'Session active'}
+            </p>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Votre progression et vos certificats de formation restent enregistrés lors de votre déconnexion.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-zinc-300 bg-white text-sm font-semibold text-zinc-800 hover:border-orange-400 hover:bg-orange-50 hover:text-orange-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Déconnexion
+          </button>
         </div>
       </section>
     </div>
