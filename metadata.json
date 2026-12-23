@@ -1,0 +1,6 @@
+{
+  "name": "Ivoir'Métier Pro",
+  "description": "Plateforme gratuite de formations professionnelles en ligne conçue par Jean Cyrille Ahoret : 10 métiers pratiques avec cours illustrés, exercices, devoirs, corrigés, quiz et diplômes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

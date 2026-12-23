@@ -1,0 +1,174 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validation blueprints (called on both create and update)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapterProgress(data) {
+      return data.keys().hasAll([
+        'ownerId', 'tradeId', 'chapterId', 'courseRead', 'exerciseDone',
+        'exerciseStepsChecked', 'exerciseNotes', 'homeworkSubmitted',
+        'homeworkAnswer', 'quizPassed', 'quizScore', 'quizAttempts',
+        'quizSelectedAnswers', 'chapterCompleted', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'tradeId', 'chapterId', 'courseRead', 'exerciseDone',
+        'exerciseStepsChecked', 'exerciseNotes', 'homeworkSubmitted',
+        'homeworkAnswer', 'quizPassed', 'quizScore', 'quizAttempts',
+        'quizSelectedAnswers', 'chapterCompleted', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+      && data.tradeId is string && data.tradeId.size() >= 2 && data.tradeId.size() <= 32 && data.tradeId.matches('^[a-z0-9_\\-]+$')
+      && data.chapterId is string && data.chapterId.size() >= 2 && data.chapterId.size() <= 32 && data.chapterId.matches('^[a-z0-9_\\-]+$')
+      && data.courseRead is bool
+      && data.exerciseDone is bool
+      && data.exerciseStepsChecked is list && data.exerciseStepsChecked.size() <= 10
+        && (data.exerciseStepsChecked.size() == 0 || data.exerciseStepsChecked[0] is bool)
+      && data.exerciseNotes is string && data.exerciseNotes.size() <= 1000
+      && data.homeworkSubmitted is bool
+      && data.homeworkAnswer is string && data.homeworkAnswer.size() <= 2500
+      && data.quizPassed is bool
+      && data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 100
+      && data.quizAttempts is number && data.quizAttempts >= 0 && data.quizAttempts <= 1000
+      && data.quizSelectedAnswers is list && data.quizSelectedAnswers.size() <= 10
+        && (data.quizSelectedAnswers.size() == 0 || data.quizSelectedAnswers[0] is number)
+      && data.chapterCompleted is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDiplomaRecord(data) {
+      return data.keys().hasAll([
+        'ownerId', 'tradeId', 'tradeTitle', 'learnerName',
+        'certificateCode', 'averageScore', 'chaptersCount', 'status', 'issuedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'tradeId', 'tradeTitle', 'learnerName',
+        'certificateCode', 'averageScore', 'chaptersCount', 'status', 'issuedAt'
+      ])
+      && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+      && data.tradeId is string && data.tradeId.size() >= 2 && data.tradeId.size() <= 32 && data.tradeId.matches('^[a-z0-9_\\-]+$')
+      && data.tradeTitle is string && data.tradeTitle.size() >= 2 && data.tradeTitle.size() <= 120
+      && data.learnerName is string && data.learnerName.size() >= 2 && data.learnerName.size() <= 120
+      && data.certificateCode is string && data.certificateCode.size() >= 6 && data.certificateCode.size() <= 40 && data.certificateCode.matches('^[A-Z0-9\\-]+$')
+      && data.averageScore is number && data.averageScore >= 0 && data.averageScore <= 100
+      && data.chaptersCount is number && data.chaptersCount >= 1 && data.chaptersCount <= 20
+      && data.status is string && data.status == 'issued'
+      && data.issuedAt is timestamp;
+    }
+
+    // 4. Learner profile (strictly owner-isolated)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if false;
+
+      // 5. Chapter progress subcollection (strictly owner-scoped)
+      match /chapterProgress/{progressKey} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(progressKey);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(progressKey)
+          && isValidChapterProgress(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(progressKey)
+          && isValidChapterProgress(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().tradeId == existing().tradeId
+          && incoming().chapterId == existing().chapterId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'courseRead', 'exerciseDone', 'exerciseStepsChecked', 'exerciseNotes',
+            'homeworkSubmitted', 'homeworkAnswer', 'quizPassed', 'quizScore',
+            'quizAttempts', 'quizSelectedAnswers', 'chapterCompleted', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(progressKey);
+      }
+
+      // 6. Issued diplomas subcollection (terminal immutable record once issued)
+      match /diplomas/{tradeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(tradeId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isValidDiplomaRecord(incoming())
+          && incoming().tradeId == tradeId
+          && incoming().issuedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        // Terminal state locking: issued diplomas cannot be altered or deleted
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil apprenant privé synchronisé avec Google Auth.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID Firebase de l'apprenant propriétaire.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nom complet affiché sur les diplômes.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de dernière mise à jour."
+        }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "État d'avancement, exercice, devoir et quiz d'un chapitre pour un apprenant.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tradeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "courseRead": { "type": "boolean" },
+        "exerciseDone": { "type": "boolean" },
+        "exerciseStepsChecked": {
+          "type": "array",
+          "description": "Cases cochées de l'exercice pratique (max 10)."
+        },
+        "exerciseNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "homeworkSubmitted": { "type": "boolean" },
+        "homeworkAnswer": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "quizPassed": { "type": "boolean" },
+        "quizScore": { "type": "number" },
+        "quizAttempts": { "type": "number" },
+        "quizSelectedAnswers": {
+          "type": "array",
+          "description": "Réponses choisies au quiz (max 10)."
+        },
+        "chapterCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "tradeId",
+        "chapterId",
+        "courseRead",
+        "exerciseDone",
+        "exerciseStepsChecked",
+        "exerciseNotes",
+        "homeworkSubmitted",
+        "homeworkAnswer",
+        "quizPassed",
+        "quizScore",
+        "quizAttempts",
+        "quizSelectedAnswers",
+        "chapterCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiplomaRecord": {
+      "title": "DiplomaRecord",
+      "description": "Diplôme validé et figé pour un métier terminé.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tradeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "tradeTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "certificateCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "averageScore": { "type": "number" },
+        "chaptersCount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["issued"]
+        },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "tradeId",
+        "tradeTitle",
+        "learnerName",
+        "certificateCode",
+        "averageScore",
+        "chaptersCount",
+        "status",
+        "issuedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privé de l'apprenant (strictement propriétaire)."
+    },
+    "/users/{userId}/chapterProgress/{progressKey}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Progression par chapitre, exercice, devoir et quiz de l'apprenant."
+    },
+    "/users/{userId}/diplomas/{tradeId}": {
+      "schema": { "$ref": "#/entities/DiplomaRecord" },
+      "description": "Diplômes délivrés après validation complète d'un métier."
+    }
+  }
+}
